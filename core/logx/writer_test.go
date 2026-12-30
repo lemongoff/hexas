@@ -26,6 +26,41 @@ func TestNewWriter(t *testing.T) {
 	assert.Contains(t, buf.String(), literal)
 }
 
+func TestWarningAndNecessaryUseAccessLog(t *testing.T) {
+	for _, tc := range []struct {
+		level string
+		write func(Writer, any, ...LogField)
+	}{
+		{"warning", Writer.Warning},
+		{"necessary", Writer.Necessary},
+	} {
+		t.Run(tc.level, func(t *testing.T) {
+			old := atomic.SwapUint32(&encoding, jsonEncodingType)
+			t.Cleanup(func() { atomic.StoreUint32(&encoding, old) })
+
+			var access, other bytes.Buffer
+			w := NewWriter(&other).(*concreteWriter)
+			w.infoLog = newLogWriter(log.New(&access, "", flags))
+			tc.write(w, "checkpoint", Field("shard", "west"))
+
+			var entry logEntry
+			require.NoError(t, json.Unmarshal(access.Bytes(), &entry))
+			assert.Equal(t, tc.level, entry[levelKey])
+			assert.Equal(t, "checkpoint", entry[contentKey])
+			assert.Equal(t, "west", entry["shard"])
+			assert.NotContains(t, entry, "stack")
+
+			access.Reset()
+			atomic.StoreUint32(&encoding, plainEncodingType)
+			tc.write(w, "checkpoint", Field("shard", "west"))
+			assert.Contains(t, access.String(), tc.level)
+			assert.Contains(t, access.String(), "\tcheckpoint\tshard=west\n")
+			assert.Equal(t, 1, bytes.Count(access.Bytes(), []byte("\n")))
+			assert.Empty(t, other.String())
+		})
+	}
+}
+
 func TestConsoleWriter(t *testing.T) {
 	var buf bytes.Buffer
 	w := newConsoleWriter()
@@ -120,10 +155,12 @@ func TestNopWriter(t *testing.T) {
 		w.Debug("foo")
 		w.Error("foo")
 		w.Info("foo")
+		w.Necessary("foo")
 		w.Severe("foo")
 		w.Stack("foo")
 		w.Stat("foo")
 		w.Slow("foo")
+		w.Warning("foo")
 		_ = w.Close()
 	})
 }
@@ -371,6 +408,25 @@ func TestComboWriter(t *testing.T) {
 		}
 	})
 
+	for _, tc := range []struct {
+		method string
+		write  func(any, ...LogField)
+	}{
+		{"Warning", cw.Warning},
+		{"Necessary", cw.Necessary},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			fields := []LogField{Field("shard", "west")}
+			for _, mw := range cw.writers {
+				mw.(*tracedWriter).On(tc.method, "checkpoint", fields).Once()
+			}
+			tc.write("checkpoint", fields...)
+			for _, mw := range cw.writers {
+				mw.(*tracedWriter).AssertCalled(t, tc.method, "checkpoint", fields)
+			}
+		})
+	}
+
 	t.Run("Severe", func(t *testing.T) {
 		for _, mw := range cw.writers {
 			mw.(*tracedWriter).On("Severe", "test severe").Once()
@@ -475,6 +531,10 @@ func (w *tracedWriter) Bi(v any) {
 	w.Called(v)
 }
 
+func (w *tracedWriter) Necessary(v any, fields ...LogField) {
+	w.Called(v, fields)
+}
+
 func (w *tracedWriter) Severe(v any) {
 	w.Called(v)
 }
@@ -488,5 +548,9 @@ func (w *tracedWriter) Stack(v any) {
 }
 
 func (w *tracedWriter) Stat(v any, fields ...LogField) {
+	w.Called(v, fields)
+}
+
+func (w *tracedWriter) Warning(v any, fields ...LogField) {
 	w.Called(v, fields)
 }

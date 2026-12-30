@@ -124,6 +124,31 @@ func MustSetup(c logx.LogConf) {
 	logx.MustSetup(c)
 }
 
+// Necessary logs an important non-error event without a stack trace.
+func Necessary(ctx context.Context, v ...any) {
+	getLogger(ctx).Necessary(v...)
+}
+
+// Necessaryf logs a formatted message at necessary level.
+func Necessaryf(ctx context.Context, format string, v ...any) {
+	getLogger(ctx).Necessaryf(format, v...)
+}
+
+// Necessaryfn evaluates fn only when necessary logs are enabled.
+func Necessaryfn(ctx context.Context, fn func() any) {
+	getLogger(ctx).Necessaryfn(fn)
+}
+
+// Necessaryv logs a value at necessary level.
+func Necessaryv(ctx context.Context, v any) {
+	getLogger(ctx).Necessaryv(v)
+}
+
+// Necessaryw logs a message with fields at necessary level.
+func Necessaryw(ctx context.Context, msg string, fields ...LogField) {
+	getLogger(ctx).Necessaryw(msg, fields...)
+}
+
 // SetLevel sets the logging level. It can be used to suppress some logs.
 func SetLevel(level uint32) {
 	logx.SetLevel(level)
@@ -163,6 +188,31 @@ func Slowv(ctx context.Context, v any) {
 // Sloww writes msg along with fields into slow log.
 func Sloww(ctx context.Context, msg string, fields ...LogField) {
 	getLogger(ctx).Sloww(msg, fields...)
+}
+
+// Warning logs a message at warning level.
+func Warning(ctx context.Context, v ...any) {
+	getLogger(ctx).Warning(v...)
+}
+
+// Warningf logs a formatted message at warning level.
+func Warningf(ctx context.Context, format string, v ...any) {
+	getLogger(ctx).Warningf(format, v...)
+}
+
+// Warningfn evaluates fn only when warning logs are enabled.
+func Warningfn(ctx context.Context, fn func() any) {
+	getLogger(ctx).Warningfn(fn)
+}
+
+// Warningv logs a value at warning level.
+func Warningv(ctx context.Context, v any) {
+	getLogger(ctx).Warningv(v)
+}
+
+// Warningw logs a message with fields at warning level.
+func Warningw(ctx context.Context, msg string, fields ...LogField) {
+	getLogger(ctx).Warningw(msg, fields...)
 }
 
 // getLogger returns the logx.Logger with the given ctx and correct caller.

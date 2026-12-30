@@ -198,6 +198,49 @@ func TestSloww(t *testing.T) {
 	assert.True(t, strings.Contains(buf.String(), fmt.Sprintf("%s:%d", file, line+1)), buf.String())
 }
 
+func TestWarningAndNecessary(t *testing.T) {
+	buf := logtest.NewCollector(t)
+	ctx := logx.ContextWithFields(context.Background(), Field("region", "east"))
+	check := func(level string, content any, fields ...LogField) {
+		t.Helper()
+		var entry map[string]any
+		assert.NoError(t, json.Unmarshal(buf.Bytes(), &entry))
+		buf.Reset()
+		assert.Equal(t, level, entry["level"])
+		assert.Equal(t, content, entry["content"])
+		assert.Equal(t, "east", entry["region"])
+		assert.Contains(t, entry["caller"], "logc/logs_test.go:")
+		for _, field := range fields {
+			assert.Equal(t, field.Value, entry[field.Key])
+		}
+	}
+
+	field := Field("shard", "alpha")
+	args := []any{"alpha", logx.NewLogFields(field)}
+	obj := map[string]any{"state": "ready"}
+	Warning(ctx, "queue ", "full")
+	check("warning", "queue full")
+	Warningf(ctx, "retry %s", args...)
+	check("warning", "retry alpha", field)
+	Warningfn(ctx, func() any { return "retry" })
+	check("warning", "retry")
+	Warningv(ctx, obj)
+	check("warning", obj)
+	Warningw(ctx, "retry", field)
+	check("warning", "retry", field)
+
+	Necessary(ctx, "server ", "ready")
+	check("necessary", "server ready")
+	Necessaryf(ctx, "ready %s", args...)
+	check("necessary", "ready alpha", field)
+	Necessaryfn(ctx, func() any { return "ready" })
+	check("necessary", "ready")
+	Necessaryv(ctx, obj)
+	check("necessary", obj)
+	Necessaryw(ctx, "ready", field)
+	check("necessary", "ready", field)
+}
+
 func getFileLine() (string, int) {
 	_, file, line, _ := runtime.Caller(1)
 	short := file

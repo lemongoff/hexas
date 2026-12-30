@@ -6,6 +6,8 @@ Hexas 是以 go-zero `v1.10.3` 为代码基线的游戏服务框架。当前阶�
 
 配置基础设施：`github.com/lemongoff/hexas-config`；本仓库不保留 `core/conf` 或 `core/configcenter`。详见 [`../docs/configuration.md`](../docs/configuration.md)。
 
+日志默认阈值为 `info`。`logx` 和 `logc` 支持 `Warning` 和 `Necessary`，级别顺序、外部接口与数值阈值迁移见 [日志配置](../docs/framework-defaults.md#日志) 和 [logx](../core/logx/readme.md)。
+
 根 module：
 
 ```text

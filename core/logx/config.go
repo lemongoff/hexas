@@ -18,7 +18,7 @@ type (
 		TimeFormat string `json:",optional"`
 		// Path represents the log file path, default is `logs`.
 		Path string
-		// Level represents the log level, default is `info`.
+		// Level sets the minimum level: debug, info (default), warning, error, necessary or severe.
 		Level string
 		// MaxContentLength represents the max content bytes, default is no limit.
 		MaxContentLength uint32 `json:",optional"`

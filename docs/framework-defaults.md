@@ -19,10 +19,15 @@
 - 未找到占位值默认 TTL 为 1 分钟。
 - 需要其他生命周期时必须显式使用对应配置或 `WithExpiry` / `WithNotFoundExpiry`。
 
-## 成功日志
+## 日志
 
-- REST 与 RPC 成功请求按 debug 级别记录，以限制生产环境的常规成功日志量。
-- 错误、慢请求和统计日志仍按各自级别输出；排查成功请求时需要临时启用 debug 日志。
+`Log.Level` 默认值为 `info`，保留达到或高于该阈值的日志。级别从低到高为 `debug` (0) < `info` (1) < `warning` (2) < `error` (3) < `necessary` (4) < `severe` (5)。配置使用小写名称，程序内调整使用命名常量，例如 `logx.SetLevel(logx.WarningLevel)`。
+
+- REST 状态码小于 500 的访问日志和 RPC 服务端普通请求日志使用 `debug`，默认不输出。慢请求按 `error` 阈值过滤，统计与 BI 日志按 `info` 阈值过滤。
+- `Warning` 记录可恢复的异常。使用 `error` 阈值时会过滤 `Warning`，仍保留 `Necessary` 记录的关键非错误事件。使用 `severe` 阈值或调用 `logx.Disable()` 后，两者都不输出。
+- 两者都保留结构化字段，默认写入标准输出，`file` 和 `volume` 模式写入 `access.log`。两者均不附加堆栈、不终止进程，也不保证同步落盘。`logx.Must(err)` 遇到非空错误仍会记录堆栈并默认退出进程。
+
+升级时先更新日志采集与告警规则，补齐外部 `Logger`、`Writer` 实现和 mock 的新增方法。存量数值阈值按原含义迁移，`ErrorLevel` 从 2 改为 3，`SevereLevel` 从 3 改为 5。已有字符串配置无需修改。重新编译并验证过滤、字段和输出位置后，再对已升级的服务启用新配置值。回滚时先恢复旧阈值，再回退服务和适配器。接口清单与示例见 [logx](../core/logx/readme.md)。
 
 ## Windows 与文件资源
 

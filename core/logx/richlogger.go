@@ -3,6 +3,7 @@ package logx
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/lemongoff/hexas/core/timex"
@@ -145,6 +146,37 @@ func (l *richLogger) Infow(msg string, fields ...LogField) {
 	}
 }
 
+func (l *richLogger) Necessary(v ...any) {
+	if shallLog(NecessaryLevel) {
+		l.necessary(fmt.Sprint(v...))
+	}
+}
+
+func (l *richLogger) Necessaryf(format string, v ...any) {
+	if shallLog(NecessaryLevel) {
+		msg, fields := formatLog(format, v...)
+		l.necessary(msg, fields...)
+	}
+}
+
+func (l *richLogger) Necessaryfn(fn func() any) {
+	if shallLog(NecessaryLevel) {
+		l.necessary(fn())
+	}
+}
+
+func (l *richLogger) Necessaryv(v any) {
+	if shallLog(NecessaryLevel) {
+		l.necessary(v)
+	}
+}
+
+func (l *richLogger) Necessaryw(msg string, fields ...LogField) {
+	if shallLog(NecessaryLevel) {
+		l.necessary(msg, fields...)
+	}
+}
+
 func (l *richLogger) Slow(v ...any) {
 	if shallLog(ErrorLevel) {
 		l.slow(fmt.Sprint(v...))
@@ -180,6 +212,37 @@ func (l *richLogger) Sloww(msg string, fields ...LogField) {
 	}
 }
 
+func (l *richLogger) Warning(v ...any) {
+	if shallLog(WarningLevel) {
+		l.warning(fmt.Sprint(v...))
+	}
+}
+
+func (l *richLogger) Warningf(format string, v ...any) {
+	if shallLog(WarningLevel) {
+		msg, fields := formatLog(format, v...)
+		l.warning(msg, fields...)
+	}
+}
+
+func (l *richLogger) Warningfn(fn func() any) {
+	if shallLog(WarningLevel) {
+		l.warning(fn())
+	}
+}
+
+func (l *richLogger) Warningv(v any) {
+	if shallLog(WarningLevel) {
+		l.warning(v)
+	}
+}
+
+func (l *richLogger) Warningw(msg string, fields ...LogField) {
+	if shallLog(WarningLevel) {
+		l.warning(msg, fields...)
+	}
+}
+
 func (l *richLogger) WithCallerSkip(skip int) Logger {
 	if skip <= 0 {
 		return l
@@ -201,13 +264,7 @@ func (l *richLogger) WithContext(ctx context.Context) Logger {
 }
 
 func (l *richLogger) WithDuration(duration time.Duration) Logger {
-	fields := append(l.fields, Field(durationKey, timex.ReprOfDuration(duration)))
-
-	return &richLogger{
-		ctx:        l.ctx,
-		callerSkip: l.callerSkip,
-		fields:     fields,
-	}
+	return l.WithFields(Field(durationKey, timex.ReprOfDuration(duration)))
 }
 
 func (l *richLogger) WithFields(fields ...LogField) Logger {
@@ -215,12 +272,11 @@ func (l *richLogger) WithFields(fields ...LogField) Logger {
 		return l
 	}
 
-	f := append(l.fields, fields...)
-
+	// Keep shared fields at full capacity so each append writes to a private slice.
 	return &richLogger{
 		ctx:        l.ctx,
 		callerSkip: l.callerSkip,
-		fields:     f,
+		fields:     slices.Clip(append(l.fields, fields...)),
 	}
 }
 
@@ -272,8 +328,16 @@ func (l *richLogger) info(v any, fields ...LogField) {
 	}
 }
 
+func (l *richLogger) necessary(v any, fields ...LogField) {
+	getWriter().Necessary(v, l.buildFields(fields...)...)
+}
+
 func (l *richLogger) slow(v any, fields ...LogField) {
 	if shallLog(ErrorLevel) {
 		getWriter().Slow(v, l.buildFields(fields...)...)
 	}
+}
+
+func (l *richLogger) warning(v any, fields ...LogField) {
+	getWriter().Warning(v, l.buildFields(fields...)...)
 }

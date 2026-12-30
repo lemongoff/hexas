@@ -60,6 +60,18 @@ func (mw *mockWriter) Info(v any, fields ...LogField) {
 	output(&mw.builder, levelInfo, v, fields...)
 }
 
+func (mw *mockWriter) Necessary(v any, fields ...LogField) {
+	mw.lock.Lock()
+	defer mw.lock.Unlock()
+	output(&mw.builder, levelNecessary, v, fields...)
+}
+
+func (mw *mockWriter) Warning(v any, fields ...LogField) {
+	mw.lock.Lock()
+	defer mw.lock.Unlock()
+	output(&mw.builder, levelWarning, v, fields...)
+}
+
 func (mw *mockWriter) Bi(v any) {
 	mw.lock.Lock()
 	defer mw.lock.Unlock()
@@ -671,6 +683,166 @@ func TestStructedLogWithDuration(t *testing.T) {
 	assert.Equal(t, "1000.0ms", entry[durationKey])
 }
 
+func TestLogLevelThresholds(t *testing.T) {
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+
+	conf := DefaultLogConf()
+	assert.Equal(t, "info", conf.Level)
+	levels := []struct {
+		name  string
+		level uint32
+		log   func(...any)
+	}{
+		{"debug", DebugLevel, Debug},
+		{"info", InfoLevel, Info},
+		{"warning", WarningLevel, Warning},
+		{"error", ErrorLevel, Error},
+		{"necessary", NecessaryLevel, Necessary},
+		{"severe", SevereLevel, Severe},
+	}
+	for i, threshold := range levels {
+		t.Run(threshold.name, func(t *testing.T) {
+			conf.Level = threshold.name
+			assert.NoError(t, conf.Validate())
+			assert.Equal(t, uint32(i), threshold.level)
+			setupLogLevel(conf.Level)
+			assert.Equal(t, threshold.level, atomic.LoadUint32(&logLevel))
+			for j, event := range levels {
+				w.Reset()
+				event.log("event")
+				if j < i {
+					assert.Empty(t, w.String(), event.name)
+				} else {
+					validateFields(t, w.String(), map[string]any{levelKey: event.name})
+				}
+			}
+		})
+	}
+
+	for _, invalid := range []string{"warn", "must", "Necessary", "unknown"} {
+		conf.Level = invalid
+		assert.Error(t, conf.Validate(), invalid)
+	}
+	conf.Level = ""
+	assert.NoError(t, conf.Validate())
+}
+
+func TestWarningAndNecessary(t *testing.T) {
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+	defer atomic.StoreUint32(&maxContentLength, atomic.LoadUint32(&maxContentLength))
+
+	for _, tt := range []struct {
+		name  string
+		level uint32
+		logf  func(string, ...any)
+		logfn func(func() any)
+		logv  func(any)
+		logw  func(string, ...LogField)
+	}{
+		{"warning", WarningLevel, Warningf, Warningfn, Warningv, Warningw},
+		{"necessary", NecessaryLevel, Necessaryf, Necessaryfn, Necessaryv, Necessaryw},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			SetLevel(tt.level)
+			atomic.StoreUint32(&maxContentLength, 0)
+			w.Reset()
+			file, line := getFileLine()
+			tt.logf("shard %d", 7, NewLogFields(Field("region", "east")))
+			validateFields(t, w.String(), map[string]any{
+				levelKey: tt.name, contentKey: "shard 7", "region": "east",
+			})
+			assert.Contains(t, w.String(), fmt.Sprintf("%s:%d", file, line+1))
+
+			w.Reset()
+			tt.logv(User{Name: "alice", Pass: "secret"})
+			assert.Contains(t, w.String(), maskedContent)
+			assert.NotContains(t, w.String(), "secret")
+
+			w.Reset()
+			tt.logfn(func() any { return "lazy" })
+			validateFields(t, w.String(), map[string]any{levelKey: tt.name, contentKey: "lazy"})
+
+			w.Reset()
+			atomic.StoreUint32(&maxContentLength, 5)
+			tt.logw("server ready", Field("shard", "a"))
+			validateFields(t, w.String(), map[string]any{
+				levelKey: tt.name, contentKey: "serve", truncatedKey: true, "shard": "a",
+			})
+
+			w.Reset()
+			SetLevel(SevereLevel)
+			tt.logfn(func() any {
+				t.Fatal("filtered log must not evaluate fn")
+				return nil
+			})
+			assert.Empty(t, w.String())
+		})
+	}
+}
+
+func TestConcurrentLogLevelChanges(t *testing.T) {
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+	SetLevel(ErrorLevel)
+
+	const count = 100
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for range count {
+			SetLevel(NecessaryLevel)
+			SetLevel(ErrorLevel)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for range count {
+			Warning("ignored")
+			Necessary("ready")
+		}
+	}()
+	wg.Wait()
+	assert.NotContains(t, w.String(), "ignored")
+	assert.Equal(t, count, strings.Count(w.String(), `"level":"necessary"`))
+}
+
+func TestConcurrentWarningAndNecessaryFields(t *testing.T) {
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+	SetLevel(WarningLevel)
+
+	// Both the caller and the contextual logger can have spare backing capacity.
+	fields := make([]LogField, 1, 2)
+	fields[0] = Field("region", "east")
+	logger := WithContext(context.Background()).WithFields(Field("shard", "a")).
+		WithFields(Field("service", "game")).WithDuration(time.Second)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			Warningw("retry", fields...)
+			logger.Necessaryw("ready", fields...)
+		}()
+	}
+	wg.Wait()
+
+	assert.Zero(t, fields[:cap(fields)][1])
+	assert.Equal(t, 4, strings.Count(w.String(), `"region":"east"`))
+	assert.Equal(t, 2, strings.Count(w.String(), `"shard":"a"`))
+}
+
 func TestSetLevel(t *testing.T) {
 	SetLevel(ErrorLevel)
 	const message = "hello there"
@@ -801,6 +973,13 @@ func TestDisable(t *testing.T) {
 		SetLevel(InfoLevel)
 		atomic.StoreUint32(&encoding, jsonEncodingType)
 	}()
+
+	disabled := func() any {
+		t.Fatal("disabled logging must not evaluate fn")
+		return nil
+	}
+	Warningfn(disabled)
+	Necessaryfn(disabled)
 
 	var opt logOptions
 	WithKeepDays(1)(&opt)

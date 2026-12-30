@@ -10,7 +10,7 @@ func (c LogConf) Validate() error {
 	if c.Encoding != "" && !oneOf(c.Encoding, "json", "plain") {
 		return fmt.Errorf("invalid log encoding %q", c.Encoding)
 	}
-	if c.Level != "" && !oneOf(c.Level, "debug", "info", "error", "severe") {
+	if _, ok := parseLogLevel(c.Level); c.Level != "" && !ok {
 		return fmt.Errorf("invalid log level %q", c.Level)
 	}
 	if c.Rotation != "" && !oneOf(c.Rotation, "daily", "size") {

@@ -8,6 +8,7 @@ import (
 	"path"
 	"reflect"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -271,6 +272,42 @@ func MustSetup(c LogConf) {
 	Must(SetUp(c))
 }
 
+// Necessary logs an important non-error event without a stack trace.
+func Necessary(v ...any) {
+	if shallLog(NecessaryLevel) {
+		writeNecessary(fmt.Sprint(v...))
+	}
+}
+
+// Necessaryf logs a formatted message at necessary level.
+func Necessaryf(format string, v ...any) {
+	if shallLog(NecessaryLevel) {
+		msg, fields := formatLog(format, v...)
+		writeNecessary(msg, fields...)
+	}
+}
+
+// Necessaryfn evaluates fn only when necessary logs are enabled.
+func Necessaryfn(fn func() any) {
+	if shallLog(NecessaryLevel) {
+		writeNecessary(fn())
+	}
+}
+
+// Necessaryv logs a value at necessary level.
+func Necessaryv(v any) {
+	if shallLog(NecessaryLevel) {
+		writeNecessary(v)
+	}
+}
+
+// Necessaryw logs a message with fields at necessary level.
+func Necessaryw(msg string, fields ...LogField) {
+	if shallLog(NecessaryLevel) {
+		writeNecessary(msg, fields...)
+	}
+}
+
 // Reset clears the writer and resets the log level.
 func Reset() Writer {
 	return writer.Swap(nil)
@@ -403,6 +440,42 @@ func Statf(format string, v ...any) {
 	}
 }
 
+// Warning logs a warning to the access log.
+func Warning(v ...any) {
+	if shallLog(WarningLevel) {
+		writeWarning(fmt.Sprint(v...))
+	}
+}
+
+// Warningf logs a formatted message at warning level.
+func Warningf(format string, v ...any) {
+	if shallLog(WarningLevel) {
+		msg, fields := formatLog(format, v...)
+		writeWarning(msg, fields...)
+	}
+}
+
+// Warningfn evaluates fn only when warning logs are enabled.
+func Warningfn(fn func() any) {
+	if shallLog(WarningLevel) {
+		writeWarning(fn())
+	}
+}
+
+// Warningv logs a value at warning level.
+func Warningv(v any) {
+	if shallLog(WarningLevel) {
+		writeWarning(v)
+	}
+}
+
+// Warningw logs a message with fields at warning level.
+func Warningw(msg string, fields ...LogField) {
+	if shallLog(WarningLevel) {
+		writeWarning(msg, fields...)
+	}
+}
+
 // WithCooldownMillis customizes logging on writing call stack interval.
 func WithCooldownMillis(millis int) LogOption {
 	return func(opts *logOptions) {
@@ -446,7 +519,8 @@ func WithRotation(r string) LogOption {
 }
 
 func addCaller(fields ...LogField) []LogField {
-	return append(fields, Field(callerKey, getCaller(callerDepth)))
+	// Concurrent log calls may share the caller's field slice.
+	return append(slices.Clip(fields), Field(callerKey, getCaller(callerDepth)))
 }
 
 func createOutput(path string) (io.WriteCloser, error) {
@@ -492,6 +566,15 @@ func encodeWithRecover(arg any, fn func() string) (ret string) {
 	return fn()
 }
 
+func formatLog(format string, v ...any) (string, []LogField) {
+	args, fields := ParseFields(v...)
+	msg := fmt.Sprintf(format, args...)
+	if fields == nil {
+		return msg, nil
+	}
+	return msg, fields.GetFields()
+}
+
 func getWriter() Writer {
 	w := writer.Load()
 	if w == nil {
@@ -534,16 +617,28 @@ func setupFieldKeys(c fieldKeyConf) {
 	}
 }
 
-func setupLogLevel(level string) {
+func parseLogLevel(level string) (uint32, bool) {
 	switch level {
 	case levelDebug:
-		SetLevel(DebugLevel)
+		return DebugLevel, true
 	case levelInfo:
-		SetLevel(InfoLevel)
+		return InfoLevel, true
+	case levelWarning:
+		return WarningLevel, true
 	case levelError:
-		SetLevel(ErrorLevel)
+		return ErrorLevel, true
+	case levelNecessary:
+		return NecessaryLevel, true
 	case levelSevere:
-		SetLevel(SevereLevel)
+		return SevereLevel, true
+	default:
+		return 0, false
+	}
+}
+
+func setupLogLevel(level string) {
+	if threshold, ok := parseLogLevel(level); ok {
+		SetLevel(threshold)
 	}
 }
 
@@ -600,6 +695,14 @@ func writeError(val any, fields ...LogField) {
 // The caller should check shallLog before calling this function.
 func writeInfo(val any, fields ...LogField) {
 	getWriter().Info(val, mergeGlobalFields(addCaller(fields...))...)
+}
+
+func writeNecessary(val any, fields ...LogField) {
+	getWriter().Necessary(val, mergeGlobalFields(addCaller(fields...))...)
+}
+
+func writeWarning(val any, fields ...LogField) {
+	getWriter().Warning(val, mergeGlobalFields(addCaller(fields...))...)
 }
 
 func writeBi(val any) {

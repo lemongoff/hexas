@@ -245,6 +245,70 @@ func TestTraceSlow(t *testing.T) {
 	assert.True(t, strings.Contains(w.String(), "ball"), w.String())
 }
 
+func TestRichLoggerWarningAndNecessary(t *testing.T) {
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+	SetLevel(WarningLevel)
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+
+	ctx, span := sdktrace.NewTracerProvider().Tracer("test").Start(context.Background(), "request")
+	defer span.End()
+	ctx = ContextWithFields(ctx, Field("region", "east"))
+	l := WithContext(ctx).WithFields(Field("service", "game")).WithDuration(time.Second).WithCallerSkip(1)
+	args := []any{"alpha", NewLogFields(Field("shard", "alpha"))}
+	for _, test := range []struct {
+		level string
+		log   func()
+	}{
+		{levelWarning, func() { l.Warningf("shard %s", args...) }},
+		{levelNecessary, func() { l.Necessaryf("shard %s", args...) }},
+	} {
+		w.Reset()
+		file, line := getFileLine()
+		test.log()
+		var entry map[string]any
+		assert.NoError(t, json.Unmarshal([]byte(w.String()), &entry))
+		assert.Equal(t, test.level, entry[levelKey])
+		assert.Equal(t, "shard alpha", entry[contentKey])
+		assert.Equal(t, "alpha", entry["shard"])
+		assert.Equal(t, "east", entry["region"])
+		assert.Equal(t, "game", entry["service"])
+		assert.Equal(t, "1000.0ms", entry[durationKey])
+		assert.Equal(t, span.SpanContext().TraceID().String(), entry[traceKey])
+		assert.Equal(t, span.SpanContext().SpanID().String(), entry[spanKey])
+		assert.Contains(t, entry[callerKey], fmt.Sprintf("%s:%d", file, line+1))
+	}
+}
+
+func TestRichLoggerWarningAndNecessaryFiltered(t *testing.T) {
+	defer SetLevel(atomic.LoadUint32(&logLevel))
+	w := new(mockWriter)
+	old := writer.Swap(w)
+	defer writer.Store(old)
+	l := WithContext(context.Background())
+	lazy := func() any {
+		t.Fatal("filtered log evaluated its callback")
+		return nil
+	}
+
+	SetLevel(ErrorLevel)
+	l.Warning("filtered")
+	l.Warningf("%s", "filtered")
+	l.Warningfn(lazy)
+	l.Warningv("filtered")
+	l.Warningw("filtered")
+	assert.Empty(t, w.String())
+
+	SetLevel(SevereLevel)
+	l.Necessary("filtered")
+	l.Necessaryf("%s", "filtered")
+	l.Necessaryfn(lazy)
+	l.Necessaryv("filtered")
+	l.Necessaryw("filtered")
+	assert.Empty(t, w.String())
+}
+
 func TestTraceWithoutContext(t *testing.T) {
 	w := new(mockWriter)
 	old := writer.Swap(w)

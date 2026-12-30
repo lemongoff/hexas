@@ -2,69 +2,53 @@
 
 ## Configuration
 
-`LogConf` uses explicit defaults and validation. Defaults are defined in `DefaultLogConf`; configuration tags no longer encode defaults, ranges, or enumerations. Load service configuration by layering sources with `github.com/lemongoff/hexas-config`:
+`DefaultLogConf()` sets the minimum level to `info`, writes JSON to the console, and enables statistics. The default log path is `logs`, stack cooldown is 100 ms, and rotation is daily. Services set `Log.Level` in their [bootstrap configuration](../../docs/configuration.md). For standalone use, validate the configuration before the first call to `SetUp`.
 
 ```go
-defaults := logx.DefaultLogConf()
-manager, err := hexasconfig.NewManager(
-    defaults,
-    hexasconfig.YAMLFile("config/base.yaml"),
-    hexasconfig.Environment("HEXAS"),
-)
-if err != nil {
-    return err
+func setupLogging() error {
+	conf := logx.DefaultLogConf()
+	conf.Level = "warning"
+	if err := conf.Validate(); err != nil {
+		return err
+	}
+	return logx.SetUp(conf)
 }
-
-snapshot, err := manager.Load(context.Background())
-if err != nil {
-    return err
-}
-conf := snapshot.Value()
 ```
 
-The default mode is `console`, encoding is `json`, path is `logs`, level is `info`, statistics are enabled, stack cooldown is 100ms, and rotation is `daily`. Non-empty enum values and non-negative limits are checked by `LogConf.Validate`. See [`../../docs/configuration.md`](../../docs/configuration.md) for the complete bootstrap and runtime configuration contract.
+`SetUp` runs once per process. To change the threshold in a running process, use a named constant such as `logx.SetLevel(logx.WarningLevel)`.
+
+## Levels and output
+
+The minimum level is inclusive. The six lowercase configuration values, in ascending order, are `debug` (0), `info` (1), `warning` (2), `error` (3), `necessary` (4), and `severe` (5). At `error`, the logger skips warnings and still emits necessary events. At `necessary`, only necessary and severe messages pass the level filter. BI and statistics use the info threshold. Slow calls and error stacks use the error threshold.
+
+Use `Warning` for a recoverable problem and `Necessary` for an important non-error event such as a completed ownership transfer. Both follow the level filter and `logx.Disable()`. Neither adds a stack trace, terminates the process, or guarantees synchronous persistence. `logx.Must(err)` retains its separate behavior of logging a non-nil error with a stack trace and exiting by default.
 
 ## Logging methods
 
+`logx`, [`logx.Logger`](logger.go), and [`logc`](../logc/logs.go) support the same five forms for `Warning` and `Necessary` as for `Debug`, `Info`, `Error`, and `Slow`. The `logc` functions take a context as the first argument.
+
+| Form | Warning | Necessary |
+| --- | --- | --- |
+| Message | `Warning` | `Necessary` |
+| Formatted message, with optional trailing `*logx.LogFields` | `Warningf` | `Necessaryf` |
+| Lazy value, evaluated only when enabled | `Warningfn` | `Necessaryfn` |
+| Value | `Warningv` | `Necessaryv` |
+| Message with structured fields | `Warningw` | `Necessaryw` |
+
 ```go
-type Logger interface {
-	// Error logs a message at error level.
-	Error(...any)
-	// Errorf logs a message at error level.
-	Errorf(string, ...any)
-	// Errorv logs a message at error level.
-	Errorv(any)
-	// Errorw logs a message at error level.
-	Errorw(string, ...LogField)
-	// Info logs a message at info level.
-	Info(...any)
-	// Infof logs a message at info level.
-	Infof(string, ...any)
-	// Infov logs a message at info level.
-	Infov(any)
-	// Infow logs a message at info level.
-	Infow(string, ...LogField)
-	// Slow logs a message at slow level.
-	Slow(...any)
-	// Slowf logs a message at slow level.
-	Slowf(string, ...any)
-	// Slowv logs a message at slow level.
-	Slowv(any)
-	// Sloww logs a message at slow level.
-	Sloww(string, ...LogField)
-	// WithContext returns a new logger with the given context.
-	WithContext(context.Context) Logger
-	// WithDuration returns a new logger with the given duration.
-	WithDuration(time.Duration) Logger
-}
+logx.Warningf("retrying operation, attempt %d", attempt)
+logc.Warningw(ctx, "queue near capacity", logx.Field("pending", pending))
+logger := logx.WithContext(ctx).WithFields(logx.Field("shard", shard))
+logger.Necessaryw("ownership transferred", logx.Field("generation", generation))
 ```
 
-- `Error`, `Info`, `Slow`: write any kind of messages into logs, with like `fmt.Sprint(…)`.
-- `Errorf`, `Infof`, `Slowf`: write messages with given format into logs.
-- `Errorv`, `Infov`, `Slowv`: write any kind of messages into logs, with json marshalling to encode them.
-- `Errorw`, `Infow`, `Sloww`: write the string message with given `key:value` fields.
-- `WithContext`: inject the given ctx into the log messages, typically used to log `trace-id` and `span-id`.
-- `WithDuration`: write elapsed duration into the log messages, with key `duration`.
+In `console` mode, `Warning` and `Necessary` go to stdout. In `file` and `volume` modes both go to `access.log`. The built-in writers preserve the level names `warning` and `necessary` and apply the usual caller and global fields, `Sensitive` value masking, and string truncation. Contextual loggers include available trace, span, and context fields. Use `WithDuration` to include elapsed time.
+
+## Upgrading callers and writers
+
+1. Add the ten methods above to external `Logger` implementations and mocks. Custom [`Writer`](writer.go) implementations and mocks must add `Warning(v any, fields ...logx.LogField)` and `Necessary(v any, fields ...logx.LogField)`. Preserve the level and fields when forwarding each event.
+2. Replace numeric arguments to `SetLevel` with named constants. Migrate stored thresholds by meaning before switching binaries. `ErrorLevel` moved from 2 to 3 and `SevereLevel` from 3 to 5. Existing string levels are unchanged.
+3. Update collectors and alert rules to accept both new labels. Rebuild callers and verify filtering, fields, and destinations before using the new configuration values across the fleet. To roll back, restore previous string or numeric thresholds before redeploying the previous binary and adapters.
 
 ## Integrating with third-party logging libs
 

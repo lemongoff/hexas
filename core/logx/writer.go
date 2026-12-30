@@ -32,6 +32,8 @@ type (
 		Error(v any, fields ...LogField)
 		// Info logs a message at info level.
 		Info(v any, fields ...LogField)
+		// Necessary logs a high-priority, non-error message without a stack trace.
+		Necessary(v any, fields ...LogField)
 		// Severe logs a message at severe level.
 		Severe(v any)
 		// Slow logs a message at slow level.
@@ -40,6 +42,8 @@ type (
 		Stack(v any)
 		// Stat logs a message at stat level.
 		Stat(v any, fields ...LogField)
+		// Warning logs a message at warning level.
+		Warning(v any, fields ...LogField)
 	}
 
 	// BIWriter is an optional capability for writers that route BI events separately.
@@ -153,6 +157,12 @@ func (c comboWriter) Bi(v any, fields ...LogField) {
 	}
 }
 
+func (c comboWriter) Necessary(v any, fields ...LogField) {
+	for _, w := range c.writers {
+		w.Necessary(v, fields...)
+	}
+}
+
 func (c comboWriter) Severe(v any) {
 	for _, w := range c.writers {
 		w.Severe(v)
@@ -174,6 +184,12 @@ func (c comboWriter) Stack(v any) {
 func (c comboWriter) Stat(v any, fields ...LogField) {
 	for _, w := range c.writers {
 		w.Stat(v, fields...)
+	}
+}
+
+func (c comboWriter) Warning(v any, fields ...LogField) {
+	for _, w := range c.writers {
+		w.Warning(v, fields...)
 	}
 }
 
@@ -300,6 +316,10 @@ func (w *concreteWriter) Bi(v any, fields ...LogField) {
 	output(w.infoLog, levelInfo, v, fields...)
 }
 
+func (w *concreteWriter) Necessary(v any, fields ...LogField) {
+	output(w.infoLog, levelNecessary, v, fields...)
+}
+
 func (w *concreteWriter) Severe(v any) {
 	output(w.severeLog, levelFatal, v)
 }
@@ -314,6 +334,10 @@ func (w *concreteWriter) Stack(v any) {
 
 func (w *concreteWriter) Stat(v any, fields ...LogField) {
 	output(w.statLog, levelStat, v, fields...)
+}
+
+func (w *concreteWriter) Warning(v any, fields ...LogField) {
+	output(w.infoLog, levelWarning, v, fields...)
 }
 
 type nopWriter struct{}
@@ -334,6 +358,9 @@ func (n nopWriter) Error(_ any, _ ...LogField) {
 func (n nopWriter) Info(_ any, _ ...LogField) {
 }
 
+func (n nopWriter) Necessary(_ any, _ ...LogField) {
+}
+
 func (n nopWriter) Severe(_ any) {
 }
 
@@ -344,6 +371,9 @@ func (n nopWriter) Stack(_ any) {
 }
 
 func (n nopWriter) Stat(_ any, _ ...LogField) {
+}
+
+func (n nopWriter) Warning(_ any, _ ...LogField) {
 }
 
 func buildPlainFields(fields logEntry) []string {
@@ -469,9 +499,9 @@ func wrapLevelWithColor(level string) string {
 		colour = color.FgRed
 	case levelInfo:
 		colour = color.FgBlue
-	case levelSlow:
-		colour = color.FgYellow
-	case levelDebug:
+	case levelNecessary:
+		colour = color.FgCyan
+	case levelWarning, levelSlow, levelDebug:
 		colour = color.FgYellow
 	case levelStat:
 		colour = color.FgGreen
