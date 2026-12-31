@@ -4,7 +4,7 @@
 
 如果文档与代码、脚本、配置或 CI 行为不一致，以可执行内容为准，并在相关改动中同步修正文档。
 
-现有 [ai/README.md](ai/README.md) 是知识库索引。按第 2 节顺序进入索引后，先看[状态](ai/status.md)，再选主题。任务结束核对受影响的文档与索引，参照[工作区维护规则](../../Analysis/FF-AnalysisSkill/KNOWLEDGE_BASE_RULES.md)。
+现有 [ai/README.md](ai/README.md) 是知识库索引。按第 2 节顺序进入索引后，先看[状态](ai/status.md)，再选主题。任务结束核对受影响的文档与索引，参照[知识库维护规则](KBRules.md)。
 
 [模块编辑边界、工程约定、验证与交付要求](ai/conventions.md)是本入口的组成部分。开发前按任务阅读对应章节，原有约束和验证要求同样适用。
 
