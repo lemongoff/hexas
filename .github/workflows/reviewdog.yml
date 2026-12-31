@@ -5,10 +5,15 @@ permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: reviewdog-${{ github.event_name }}-${{ (github.run_attempt > 1 || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+
 jobs:
   staticcheck:
     name: runner / staticcheck
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       # Check the current checkout with the repository's multi-module workspace.
       GOWORK: ${{ github.workspace }}/go.work
