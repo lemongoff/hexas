@@ -15,7 +15,7 @@ Hexas 是面向游戏服务场景维护的 go-zero 内部分支。仓库以
 | Go module | `github.com/lemongoff/hexas` |
 | 配置 module | `github.com/lemongoff/hexas-config` |
 | Go 版本 | `1.24.0` |
-| 当前版本 | `v0.3.0` |
+| 发布说明 | [`v0.3.0`](docs/releases/v0.3.0.md) · [工作树状态](ai/status.md) |
 
 项目 module 和 import path 已切换为 `github.com/lemongoff/hexas`。`github.com/zeromicro/go-zero` 仅表示固定的官方代码基线；Hexas 从当前基线起按独立硬分支维护，不承诺继续兼容官方后续版本、API、配置语义或运行时行为，也不默认继续合并上游。已有调用方需要同步更新 import path 和 `go.mod` 依赖，不能依赖自动兼容或 fallback。
 
@@ -23,45 +23,17 @@ Hexas 是面向游戏服务场景维护的 go-zero 内部分支。仓库以
 
 ## 文档入口
 
-- [AGENTS.md](AGENTS.md)：AI 与开发协作的强制规则。
-- [ai/README.md](ai/README.md)：AI 文档索引和任务路由。
-- [ai/context/00-instructions.md](ai/context/00-instructions.md)：适配 Hexas 的日常工作流层。
-- [ai/skills/zero-skills/SKILL.md](ai/skills/zero-skills/SKILL.md)：按需加载的 go-zero 知识层。
-- [ai/project-overview.md](ai/project-overview.md)：目录职责、定制区域和验证命令。
-- [配置体系](docs/configuration.md)：类型化默认值、Bootstrap/Runtime 边界、goctl 目录和迁移要求。
-- [框架默认值](docs/framework-defaults.md)：RPC、缓存和日志默认契约。
-- [v0.3.0 发布说明](docs/releases/v0.3.0.md)：Etcd RPC 生命周期、draining 路由、客户端关闭和升级要求。
-- [初始基线审计](docs/audits/2026-08-31-initial-framework-audit.md)：已知遗留问题、重设计输入和处理优先级；基线导入阶段仅记录，未修改运行时代码。
-- [上游英文说明快照](docs/upstream-readme.md)：仅作原始框架参考。
+- [协作规则](AGENTS.md)与[知识库索引](ai/README.md)列出接手顺序和按任务选读的专题。
+- [当前状态](ai/status.md)区分发布标签、工作树源码与待复核的测试。
+- [技术专题](docs/README.md)按配置、实例路由、发布与审计分组。
 
 ## 主要目录
 
-- `core/`：基础设施、弹性治理、日志、服务发现、存储和并发工具；进程配置由独立 `hexas-config` module 提供。
-- `rest/`：HTTP 服务、路由、中间件、客户端和编解码。
-- `zrpc/`：gRPC 服务、客户端、服务发现和负载均衡。
-- `gateway/`：HTTP/gRPC 网关。
-- `mcp/`：MCP 服务实现。
-- `tools/goctl/`：独立 Go module 的代码生成工具。
-- `ai/context/`：基于 `zeromicro/ai-context` 固定快照重写的 Hexas 工作流层。
-- `ai/skills/zero-skills/`：基于 `zeromicro/zero-skills` 固定快照适配的按需知识层。
-- `docs/audits/`：现状审计、遗留风险、重设计输入和处理状态。
+见[项目概览](ai/project-overview.md)和[请求流与模块边界](ai/architecture.md)。
 
 ## 验证
 
-根模块：
-
-```bash
-go test ./...
-```
-
-`goctl` 独立模块：
-
-```bash
-cd tools/goctl
-go test ./...
-```
-
-部分测试会启动本机临时 Redis、etcd、HTTP 或 gRPC 监听端口。完整开发流程和窄范围验证建议见 [ai/project-overview.md](ai/project-overview.md)。
+[执行手册](ai/runbook.md)分别列出框架与 `tools/goctl` 的快速验证和完整矩阵。
 
 ## 许可证
 

@@ -42,7 +42,7 @@
 ├─ 日志 → patterns.md + 审计 A-08
 ├─ goctl/模板 → tools.md + 审计 A-09
 ├─ 业务服务示例 → zero-skills 中对应上游参考
-└─ 文档/审计 → AGENTS.md 的文档验证矩阵
+└─ 文档/审计 → ai/conventions.md 的文档验证矩阵
 ```
 
 来源和适配记录见 [UPSTREAM.md](UPSTREAM.md)。

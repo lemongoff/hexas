@@ -2,7 +2,7 @@
 
 ## 1. 项目定位
 
-Hexas 是以 go-zero `v1.10.3` 为代码基线的游戏服务框架。当前阶段的重点是固定一份可审计的初始状态，保留已有定制，再按明确任务逐步完成游戏化改造。
+Hexas 是以 go-zero `v1.10.3` 为代码基线的游戏服务框架。当前开发状态见[状态页](status.md)。服务调用与生成器依赖见[架构说明](architecture.md)。
 
 配置基础设施：`github.com/lemongoff/hexas-config`；本仓库不保留 `core/conf` 或 `core/configcenter`。详见 [`../docs/configuration.md`](../docs/configuration.md)。
 
@@ -67,37 +67,7 @@ Go 版本：`1.24.0`。
 
 ## 5. 验证入口
 
-根 module 全量验证：
-
-```bash
-go test ./...
-go vet ./...
-```
-
-高风险改动按影响面补充 race 测试：
-
-```bash
-go test -race ./core/stores/redis/...
-go test -race ./core/stores/mon/... ./core/stores/monc/...
-go test -race ./core/discov/... ./zrpc/...
-go test -race ./rest/...
-```
-
-`goctl` 独立 module：
-
-```bash
-cd tools/goctl
-go test ./...
-go vet ./...
-```
-
-`goctl/rpc/generator` 测试需要 `protoc`、`protoc-gen-go` 和 `protoc-gen-go-grpc`。多个根模块测试会监听回环端口，用于 miniredis、etcd mock、HTTP 和 gRPC 测试服务。
-
-文档与 AI 资产：
-
-```bash
-git diff --check
-```
+按[执行手册](runbook.md)选择根模块、独立生成器或单项检查。
 
 ## 6. 交付要求
 

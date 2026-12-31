@@ -2,12 +2,7 @@
 
 ## 根 module
 
-```bash
-go test ./...
-go vet ./...
-```
-
-按影响面缩小验证范围，涉及并发、共享 map、worker 或生命周期时补充 `go test -race`。
+按[执行手册](../runbook.md)从根目录运行对应检查。涉及并发、共享 map、worker 或生命周期时补充 `go test -race`。
 
 ## 本地 goctl
 
@@ -53,13 +48,4 @@ goctl 会先规范化生成目录，再识别其所属 module；在包含嵌套 
 
 ## 常用窄范围验证
 
-```bash
-go test ./core/stores/cache/... ./core/stores/redis/...
-go test ./core/stores/mon/... ./core/stores/monc/...
-go test ./core/discov/... ./zrpc/...
-go test ./rest/...
-go test ./core/logx/...
-```
-
-完整矩阵见 `ai/project-overview.md`。上游 goctl 命令参考只在需要对应功能时读取：
-`../skills/zero-skills/upstream/references/goctl-commands.md`。
+按[任务索引](../README.md#按任务选择入口)确定测试包，再查[验证矩阵](../runbook.md#完整验证矩阵)。[上游 goctl 命令参考](../skills/zero-skills/upstream/references/goctl-commands.md)只在需要对应功能时读取。

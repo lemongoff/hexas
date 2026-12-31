@@ -1,17 +1,31 @@
-# Hexas AI 文档入口
+# Hexas 知识库与任务入口
 
 本目录只维护 Hexas 自身的项目事实和协作约束。官方 go-zero 的通用资料可作为参考，但不能覆盖本仓库的硬分支边界、已有定制和审计结论。
 
 ## 阅读顺序
 
-1. `../AGENTS.md`：强制工作流、编辑边界和验证规则。
-2. `project-overview.md`：代码结构、定制区域和任务路由。
-3. `framework-lineage.md`：基线提交、module path 和版本策略。
-4. `context/00-instructions.md`：适配本仓库的 AI 工作流和决策入口。
-5. `skills/zero-skills/SKILL.md`：按任务加载的 go-zero 知识路由。
-6. `../docs/audits/2026-08-31-initial-framework-audit.md`：初始基线的遗留问题和重设计输入。
+按照[协作入口](../AGENTS.md)的顺序阅读。进入本索引后先看[当前状态](status.md)。整个 FF 工作区共用[知识库维护规则](../../../Analysis/FF-AnalysisSkill/KNOWLEDGE_BASE_RULES.md)，新增主题时同步索引。独立检出时以下仓内链接仍可使用。
+
+| 文档 | 何时读 |
+| --- | --- |
+| [项目概览](project-overview.md) | 首次接手时确认模块、已有定制与编辑边界 |
+| [来源与版本](framework-lineage.md) | 判断固定基线、上游差异与独立模块约束 |
+| [协作流程](context/00-instructions.md) | 确定任务对象和修改前检查顺序 |
+| [知识路由](skills/zero-skills/SKILL.md) | 需要调用方示例时按本页分层进入固定上游资料 |
+| [初始审计](../docs/audits/2026-08-31-initial-framework-audit.md) | 改动高风险区域前，先对照第 3.1 节的处置说明，再读初始发现 |
+| [模块如何协作](architecture.md) | 追踪进程启动、请求路由、服务发现和生成器依赖 |
+| [执行手册](runbook.md) | 选择已验证的离线命令或准备全量门禁 |
+| [框架协作细则](conventions.md) | 按改动面核对编辑、验证与交付要求 |
+| [框架约定](context/patterns.md) | 核对变更涉及的领域约束 |
+| [工作流](context/workflows.md) | 规划框架、生成器或审计类变更 |
+| [生成工具](context/tools.md) | 选择 goctl 版本、工作目录和生成范围 |
+| [工作流来源](context/UPSTREAM.md) | 核对工作流层引入范围和调整记录 |
+| [技能来源](skills/zero-skills/UPSTREAM.md) | 核对知识层来源和许可 |
+| [技术专题索引](../docs/README.md) | 查配置、默认值、实例路由、发布说明与审计记录 |
 
 ## 按任务选择入口
+
+下表为针对具体变更的验证要求，执行范围与未验证项见[执行手册](runbook.md)。
 
 | 任务 | 必读内容 | 最小验证 |
 | --- | --- | --- |
